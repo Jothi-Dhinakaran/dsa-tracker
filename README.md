@@ -60,5 +60,7 @@ Everything is in `data/` (not committed to git). `data/backups/` has one copy fo
 
 Run the tests with `npm test`.
 
-## Credits
+## Licence and credits
+The tracker's own code is under the [MIT licence](LICENSE).
+
 Not affiliated with takeUforward or LeetCode. The sheet belongs to takeUforward and is not included here: each copy downloads the public page for its own user. Bundled libraries keep their own licences, listed in `public/vendor/THIRD-PARTY-NOTICES.txt`.
