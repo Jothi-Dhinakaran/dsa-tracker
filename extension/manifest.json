@@ -1,0 +1,37 @@
+{
+  "manifest_version": 3,
+  "name": "DSA Tracker sync",
+  "version": "1.2",
+  "description": "Keeps your A2Z sheet ticks the same on takeUforward and in the DSA Tracker on this computer.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxJYGClFXTsu1mJ3ASlPUlv5SLkWfhkMzFvdKpAtcEo8NugzayWDHUqpIR4PHJPgYoDtqIfJMQhSu2y9Vqpwl/uq6sSQo5qxCAb5qXTjVwM4JZPXFvdAhDOnV7csIQI/usmu+KTJNVQMZVqM0o1rxiIMUPCwf1jtO/eaxx9dDhlqsKhmuD0rrjKgJbvqM3Dqmj5og4vOYdbEw3/pyIRsfiGptGgukmAplcVuTaHqkp/8nfO85aAGvJex67uHNDo8OQlvhs5fL+uwvjiOz4Q5pdM55ZoGUjSHPZyRwMG3RyywHKKH8Xso2eLNnNUcC/seDfywX290MIe3JrtsqsQjhCQIDAQAB",
+  "icons": {
+    "128": "icon.png"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://takeuforward.org/*"
+      ],
+      "js": [
+        "read-ticks.js",
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "http://localhost:4747/*"
+      ],
+      "js": [
+        "tracker.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "host_permissions": [
+    "http://localhost:4747/*"
+  ]
+}

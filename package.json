@@ -1,0 +1,8 @@
+{
+  "name": "dsa-tracker",
+  "private": true,
+  "type": "module",
+  "description": "Notes, daily tasks and progress for Striver's A2Z sheet",
+  "scripts": { "start": "node server.js --open", "test": "node --test" },
+  "engines": { "node": ">=20" }
+}

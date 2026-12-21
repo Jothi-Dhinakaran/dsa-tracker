@@ -1,0 +1,22 @@
+{
+  "name": "dsa-tracker-vendor",
+  "private": true,
+  "type": "module",
+  "description": "Rebuilds ../public/vendor. Only needed to upgrade the editor, icons or fonts.",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@blocknote/code-block": "0.57.1",
+    "@blocknote/core": "0.57.1",
+    "@blocknote/mantine": "0.57.1",
+    "@blocknote/react": "0.57.1",
+    "@fontsource-variable/instrument-sans": "5.3.1",
+    "@fontsource-variable/jetbrains-mono": "5.3.1",
+    "esbuild": "0.28.2",
+    "htm": "3.1.1",
+    "lucide-react": "1.91.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}
