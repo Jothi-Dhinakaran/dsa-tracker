@@ -6,6 +6,7 @@ import {
   useData, dispatch, current, problemOf, isDone, layout, setStatus, planProblem, openProblem, closeProblem, toast, SOURCES,
 } from './store.js';
 import { dayOf, addDays, problemNoteId } from './rules.js';
+import { ComplexityPanel } from './complexity-view.js';
 
 export const LEVELS = { basic: 'Basic', core: 'Core', pro: 'Pro' };
 export const niceDay = (day, opts = { weekday: 'long', day: 'numeric', month: 'long' }) => new Date(`${day}T12:00`).toLocaleDateString(undefined, opts);
@@ -179,6 +180,7 @@ export function ProblemPage({ id }) {
       ${mine.doneAt && prop('Finished', `${mine.undated ? 'Before ' : ''}${mine.undated ? relativeDay(dayOf(mine.doneAt)).toLowerCase() : relativeDay(dayOf(mine.doneAt))}${SOURCES[mine.source] ? `, from ${SOURCES[mine.source]}` : ''}`)}
       ${mine.review && prop('Next revision', relativeDay(mine.review.due))}
     </dl>
+    <${ComplexityPanel} key=${`c${id}`} id=${id} />
     <${Note} key=${id} id=${problemNoteId(id)} template />
   </article>`;
 }

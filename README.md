@@ -45,6 +45,11 @@ It reads which problem ids are ticked, exchanges them with the tracker on this c
 - Ticks from the first import, or after more than 36 hours without a sync, have no known date. They count as done but not towards your streak or activity.
 - If more than 10 ticks vanish there at once (for example, another account), syncing pauses and Settings explains how to continue.
 
+## Complexity
+Press **Analyse complexity** on a problem to get the time and space of the code blocks in its note, or paste any code on the **Complexity** page. It reads Java, C++, C, Python and JavaScript, shows which lines cause the result, and updates as you edit.
+
+It works out the answer in the browser by reading the code: nothing is run or sent anywhere. That makes it an estimate. It knows the usual patterns (two pointers, binary search, heaps, monotonic stacks, memoised recursion, tree and graph traversal, backtracking), says so when it had to guess, and can still be wrong on unusual code. `test/solutions.js` lists the solutions it is tested on.
+
 ## Your data
 Everything is in `data/` (not committed to git). `data/backups/` has one copy for each of the last 30 days you used it. To restore, stop the tracker and copy a backup over `data/state.json`. To move computers, copy the whole `data` folder.
 
@@ -55,6 +60,7 @@ Everything is in `data/` (not committed to git). `data/backups/` has one copy fo
 | `lib/sheet.js`, `lib/leetcode.js` | Read the sheet page and LeetCode |
 | `extension/` | Browser extension that syncs takeUforward ticks |
 | `public/rules.js` | Every change to your data, shared by browser and server |
+| `public/complexity.js` | Works out time and space, with `code-parser.js` and `growth.js` |
 | `public/*.js` | Screens. No build step: edit and reload |
 | `public/vendor/` | Bundled React, BlockNote editor, icons, fonts. Rebuild from `vendor-src/` with `npm install && npm run build` |
 

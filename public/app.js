@@ -12,13 +12,14 @@ import { Revise } from './revise.js';
 import { Progress } from './progress.js';
 import { Settings } from './settings.js';
 import { Setup } from './link.js';
+import { Complexity, CurveIcon } from './complexity-view.js';
 
 const NAV = [
   ['today', 'Today', ListChecks], ['sheet', 'A2Z sheet', BookOpen], ['revise', 'Revise', RotateCcw],
-  ['notes', 'Notes', NotebookPen], ['progress', 'Progress', ChartNoAxesColumn],
+  ['notes', 'Notes', NotebookPen], ['complexity', 'Complexity', CurveIcon], ['progress', 'Progress', ChartNoAxesColumn],
 ];
 const FullProblem = ({ arg }) => html`<div className="page"><${ProblemPage} key=${arg} id=${arg} /></div>`;
-const VIEWS = { today: Today, sheet: Sheet, revise: Revise, notes: Notes, progress: Progress, settings: Settings, problem: FullProblem };
+const VIEWS = { today: Today, sheet: Sheet, revise: Revise, notes: Notes, complexity: Complexity, progress: Progress, settings: Settings, problem: FullProblem };
 
 function Sidebar({ view, onSearch, onNavigate }) {
   const d = useData();
