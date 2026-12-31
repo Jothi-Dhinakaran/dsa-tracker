@@ -1,12 +1,13 @@
 import {
-  html, useState, useEffect, Plus, Trash2, ChevronLeft, ChevronRight, Repeat, ArrowRight, Sparkles, Flame,
+  html, useState, useEffect, useRef, Plus, Trash2, ChevronLeft, ChevronRight, Repeat, ArrowRight, Sparkles, Flame,
 } from './vendor/ui.js';
 import {
   useData, dispatch, newId, go, toast, problemOf, isDone, taskDone, layout, upNext, routinesOn, dueReviews, activity, streak, planProblem, openProblem,
 } from './store.js';
 import { dayOf, addDays, weekday, dayNoteId, isDay } from './rules.js';
-import { Tick, ProblemRow, Note, niceDay, relativeDay, plural, Bar } from './parts.js';
+import { Tick, ProblemRow, Note, niceDay, relativeDay, plural } from './parts.js';
 import { LeetcodeForm } from './link.js';
+import { Flow } from './fluid.js';
 
 const REPEATS = [
   ['once', 'Just this day', () => null],
@@ -75,19 +76,21 @@ function RoutineRow({ routine, day }) {
   </div>`;
 }
 
-function Week({ day, days }) {
+function Week({ day, days, goal }) {
   const today = dayOf();
   const start = addDays(day, -((weekday(day) + 6) % 7));
   const open = (d) => go(d === today ? 'today' : `today/${d}`);
   return html`<nav className="week" aria-label="Days">
     <button type="button" className="icon-btn" aria-label="Previous week" title="Previous week" onClick=${() => open(addDays(day, -7))}><${ChevronLeft} size=${17} /></button>
-    ${[0, 1, 2, 3, 4, 5, 6].map((i) => {
+    <div className="days" key=${start}>${[0, 1, 2, 3, 4, 5, 6].map((i) => {
       const d = addDays(start, i);
       const solved = days[d]?.solved.length || 0;
-      return html`<button key=${d} type="button" className=${`day ${d === day ? 'on' : ''} ${d === today ? 'now' : ''}`} aria-current=${d === day ? 'date' : undefined}
+      return html`<button key=${d} type="button" className=${`day ${d === day ? 'on' : ''} ${d === today ? 'now' : d > today ? 'ahead' : ''}`} aria-current=${d === day ? 'date' : undefined}
         aria-label=${`${niceDay(d)}, ${plural(solved, 'problem')} done`} onClick=${() => open(d)}>
-        <span>${niceDay(d, { weekday: 'short' })}</span><b>${Number(d.slice(8))}</b><i>${solved || ''}</i></button>`;
-    })}
+        <span>${niceDay(d, { weekday: 'short' })}</span>
+        <i className="cap"><i style=${{ transform: `translateY(${100 - Math.min(1, solved / goal) * 100}%)` }} />${solved > 0 && html`<em className=${solved / goal > 0.45 ? 'met' : ''}>${solved}</em>`}</i>
+        <b>${Number(d.slice(8))}</b></button>`;
+    })}</div>
     <button type="button" className="icon-btn" aria-label="Next week" title="Next week" onClick=${() => open(addDays(day, 7))}><${ChevronRight} size=${17} /></button>
   </nav>`;
 }
@@ -126,56 +129,59 @@ export function Today({ arg }) {
   const empty = !tasks.length && !routines.length && !extra.length;
   const target = relativeDay(day).toLowerCase();
 
+  // Which way the page slides when you change the day.
+  const shown = useRef({ day, from: 0 });
+  if (shown.current.day !== day) shown.current = { day, from: day > shown.current.day ? 28 : -28 };
+
   const row = (t) => (t.problemId
     ? html`<${ProblemRow} key=${t.id} id=${t.problemId} day=${day} context=${where(t.problemId)} plan=${false}><${RemoveTask} task=${t} name=${problemOf(d, t.problemId)?.title} /><//>`
     : html`<${TaskRow} key=${t.id} task=${t} />`);
 
   return html`<div className="page wide">
-    <header className="day-head">
-      <div>
+    <header className="hero day-head">
+      <div className="hero-text">
         <h1>${day === today ? 'Today' : niceDay(day, { weekday: 'long' })}</h1>
         <p className="sub">${day === today ? niceDay(day) : niceDay(day, { day: 'numeric', month: 'long', year: 'numeric' })}
           ${day !== today && html` <button type="button" className="text-btn" onClick=${() => go('today')}>Back to today</button>`}</p>
+        <p className="goal"><b>${solved.length}</b> ${solved.length >= goal ? `${solved.length === 1 ? 'problem' : 'problems'} done, goal reached` : `of ${plural(goal, 'problem')}`}</p>
+        ${run > 0 && html`<p className="run"><${Flame} size=${15} /> ${plural(run, 'day')} in a row</p>`}
       </div>
-      <div className="goal">
-        <span><b>${solved.length}</b> of ${plural(goal, 'problem')}</span>
-        <${Bar} done=${Math.min(solved.length, goal)} total=${goal} label="Daily goal" />
-        ${run > 0 && html`<span className="run"><${Flame} size=${14} /> ${plural(run, 'day')} in a row</span>`}
-      </div>
+      <${Week} day=${day} days=${days} goal=${goal} />
     </header>
-    <${Week} day=${day} days=${days} />
     <${ConnectLeetcode} />
 
-    <div className="split">
-      <div>
+    <div className="split" key=${day} style=${{ '--from': `${shown.current.from}px` }}>
+      <div className="a-tasks">
         <section>
           <h2>Tasks</h2>
-          <div className="list">
+          <${Flow} className="list">
             ${routines.map((r) => html`<${RoutineRow} key=${r.id} routine=${r} day=${day} />`)}
             ${tasks.map(row)}
             ${extra.map((id) => html`<${ProblemRow} key=${`x${id}`} id=${id} day=${day} context=${where(id)} plan=${false} />`)}
-            <${Composer} key=${day} day=${day} />
-          </div>
+            <${Composer} key="add" day=${day} />
+          <//>
           ${empty && html`<p className="hint">${day < today ? 'Nothing was recorded on this day.' : 'Add your own tasks, or plan problems from the sheet.'}</p>`}
         </section>
         ${late.length > 0 && html`<section>
           <h2>Left from earlier <button type="button" className="text-btn" onClick=${() => dispatch({ type: 'task.move', ids: late.map((t) => t.id), date: today })}>Move all to today</button></h2>
-          <div className="list">${late.map(row)}</div>
+          <${Flow} className="list">${late.map(row)}<//>
         </section>`}
+      </div>
+      <div className="a-notes">
         <section>
           <h2>Notes for the day</h2>
           <${Note} key=${day} id=${dayNoteId(day)} />
         </section>
       </div>
 
-      <div className="side">
+      <div className="side a-side">
         ${next.length > 0 && html`<section>
           <h2>Next in the sheet</h2>
-          <ul className="next">${next.map((id) => html`<li key=${id}>
+          <${Flow} as="ul" className="next">${next.map((id) => html`<li key=${id} data-problem=${id}>
             <button type="button" className="row-title" onClick=${() => openProblem(id)}><span className="t">${problemOf(d, id).title}</span><span className="context">${place[id].group.label || where(id)}</span></button>
             <button type="button" className="icon-btn" title=${`Add to ${target}`} aria-label=${`Add ${problemOf(d, id).title} to ${target}`} onClick=${() => planProblem(id, day)}><${Plus} size=${16} /></button>
-          </li>`)}</ul>
-          ${left > 0 && html`<button type="button" className="btn" onClick=${() => upNext(d, left, planned).forEach((id) => planProblem(id, day))}><${Sparkles} size=${15} /> Plan ${plural(left, 'problem')}</button>`}
+          </li>`)}<//>
+          ${left > 0 && html`<button type="button" className="btn primary" onClick=${() => upNext(d, left, planned).forEach((id) => planProblem(id, day))}><${Sparkles} size=${15} /> Plan ${plural(left, 'problem')}</button>`}
         </section>`}
         ${day === today && html`<section>
           <h2>Revise</h2>

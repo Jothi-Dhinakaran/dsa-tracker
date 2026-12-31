@@ -1,8 +1,9 @@
 import { html, RefreshCw, Download } from './vendor/ui.js';
-import { useData, dispatch, syncNow, openProblem, toast } from './store.js';
+import { useData, dispatch, syncNow, openProblem, setTheme, toast } from './store.js';
 import { takeuforwardPush } from './rules.js';
 import { ago, plural } from './parts.js';
 import { LeetcodeForm, ExtensionSteps } from './link.js';
+import { Segmented } from './fluid.js';
 
 export function Settings() {
   const d = useData();
@@ -41,9 +42,8 @@ export function Settings() {
       <label className="setting"><div><b>Daily goal</b><p>Problems to finish each day.</p></div>
         <select value=${settings.dailyGoal} onChange=${(e) => set({ dailyGoal: Number(e.target.value) })}>
           ${Array.from({ length: 20 }, (_, i) => html`<option key=${i} value=${i + 1}>${i + 1}</option>`)}</select></label>
-      <label className="setting"><div><b>Theme</b></div>
-        <select value=${settings.theme} onChange=${(e) => { set({ theme: e.target.value }); window.applyTheme(e.target.value); }}>
-          <option value="system">Match my computer</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+      <div className="setting"><div><b>Theme</b><p>Automatic follows your computer.</p></div>
+        <${Segmented} label="Theme" value=${settings.theme} onChange=${setTheme} options=${[['system', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']]} /></div>
     </section>
     <section><h2>Your data</h2>
       <div className="setting"><div><b>Saved on this computer</b>

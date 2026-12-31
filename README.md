@@ -45,6 +45,12 @@ It reads which problem ids are ticked, exchanges them with the tracker on this c
 - Ticks from the first import, or after more than 36 hours without a sync, have no known date. They count as done but not towards your streak or activity.
 - If more than 10 ticks vanish there at once (for example, another account), syncing pauses and Settings explains how to continue.
 
+## Getting around
+- **Ctrl K** searches problems and notes and runs commands such as planning today's problems or switching theme.
+- **1** to **6** switch page, **J** and **K** move through problems, **X** ticks one, **P** plans it for today, and **F** or **R** grades a revision. Press **?** for the full list.
+- A problem opens beside the list, which stays usable: pick another one or step through them with the arrows. **Esc** or Back closes it.
+- **Progress** shows the whole sheet as squares, one for each problem. Click one to open it.
+
 ## Complexity
 Press **Analyse complexity** on a problem to get the time and space of the code blocks in its note, or paste any code on the **Complexity** page. It reads Java, C++, C, Python and JavaScript, shows which lines cause the result, and updates as you edit.
 
@@ -61,6 +67,7 @@ Everything is in `data/` (not committed to git). `data/backups/` has one copy fo
 | `extension/` | Browser extension that syncs takeUforward ticks |
 | `public/rules.js` | Every change to your data, shared by browser and server |
 | `public/complexity.js` | Works out time and space, with `code-parser.js` and `growth.js` |
+| `public/fluid.js`, `public/keys.js` | Shared animations and controls, keyboard shortcuts |
 | `public/*.js` | Screens. No build step: edit and reload |
 | `public/vendor/` | Bundled React, BlockNote editor, icons, fonts. Rebuild from `vendor-src/` with `npm install && npm run build` |
 

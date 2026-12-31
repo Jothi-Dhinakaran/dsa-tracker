@@ -1,12 +1,13 @@
 import {
-  html, lazy, Suspense, useEffect, useRef, useState, useCallback, useMemo,
-  Check, X, CalendarDays, FileText, ExternalLink, Play, BookOpen, Maximize2, Sparkles,
+  html, useEffect, useRef, useState, useCallback, useMemo,
+  Check, X, ChevronLeft, ChevronRight, CalendarDays, FileText, ExternalLink, Play, BookOpen, Maximize2, Sparkles,
 } from './vendor/ui.js';
 import {
   useData, dispatch, current, problemOf, isDone, layout, setStatus, planProblem, openProblem, closeProblem, toast, SOURCES,
 } from './store.js';
 import { dayOf, addDays, problemNoteId } from './rules.js';
 import { ComplexityPanel } from './complexity-view.js';
+import { Segmented } from './fluid.js';
 
 export const LEVELS = { basic: 'Basic', core: 'Core', pro: 'Pro' };
 export const niceDay = (day, opts = { weekday: 'long', day: 'numeric', month: 'long' }) => new Date(`${day}T12:00`).toLocaleDateString(undefined, opts);
@@ -30,7 +31,11 @@ export const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many
 export function Tick({ checked, onChange, label, doing }) {
   return html`<button type="button" role="checkbox" aria-checked=${doing && !checked ? 'mixed' : checked} aria-label=${label}
     className=${`tick ${checked ? 'on' : ''} ${doing && !checked ? 'doing' : ''}`}
-    onClick=${(e) => { e.stopPropagation(); onChange(!checked); }}><${Check} size=${13} strokeWidth=${3.2} /></button>`;
+    onClick=${(e) => {
+      e.stopPropagation();
+      if (!checked) e.currentTarget.animate([{ boxShadow: '0 0 0 0 var(--green)', transform: 'scale(.8)' }, { transform: 'scale(1.12)', offset: 0.5 }, { boxShadow: '0 0 0 9px transparent', transform: 'none' }], { duration: 380, easing: 'ease-out' });
+      onChange(!checked);
+    }}><${Check} size=${13} strokeWidth=${3.2} /></button>`;
 }
 
 export function Bar({ done, total, label }) {
@@ -49,6 +54,10 @@ export function Links({ p, full }) {
     <${Icon} size=${15} />${full && name}</a>`);
 }
 
+const RANK = { basic: 1, core: 2, pro: 3 };
+export const Level = ({ level }) => html`<span className="level">${RANK[level] && html`<svg width="13" height="12" viewBox="0 0 13 12" aria-hidden="true">${[1, 2, 3].map((n) => html`<rect key=${n}
+  x=${(n - 1) * 5} y=${9 - n * 3} width="3" height=${3 + n * 3} rx="1" className=${n <= RANK[level] ? 'on' : ''} />`)}</svg>`}${LEVELS[level] || ''}</span>`;
+
 // One problem, used everywhere a problem is listed.
 export function ProblemRow({ id, day, context, children, plan = true }) {
   const d = useData();
@@ -58,7 +67,7 @@ export function ProblemRow({ id, day, context, children, plan = true }) {
   const done = isDone(d.state, id);
   const planned = d.state.tasks.some((t) => t.problemId === id && t.date === today);
   const hasNote = !!d.state.notes[problemNoteId(id)]?.text;
-  return html`<div className=${`row ${done ? 'done' : ''}`}>
+  return html`<div className=${`row ${done ? 'done' : ''}`} data-problem=${id}>
     <${Tick} checked=${done} doing=${d.state.progress[id]?.status === 'doing'} label=${`Done: ${p.title}`} onChange=${(v) => setStatus(id, v ? 'done' : 'todo', day)} />
     <button type="button" className="row-title" onClick=${() => openProblem(id)}>
       <span className="t">${p.title}</span>
@@ -67,17 +76,30 @@ export function ProblemRow({ id, day, context, children, plan = true }) {
     </button>
     <span className="row-side">
       ${children}
-      ${plan && !done && html`<button type="button" className=${`icon-btn ${planned ? 'active' : 'reveal'}`} disabled=${planned}
+      ${plan && !done && html`<button type="button" className=${`icon-btn plan ${planned ? 'active' : 'reveal'}`} disabled=${planned}
         title=${planned ? 'Planned for today' : 'Plan for today'} aria-label=${planned ? `${p.title} is planned for today` : `Plan ${p.title} for today`}
         onClick=${() => { planProblem(id, today); toast(`Planned for today: ${p.title}`); }}><${CalendarDays} size=${15} /></button>`}
       <span className="links"><${Links} p=${p} /></span>
-      <span className="level">${LEVELS[p.level] || ''}</span>
+      <${Level} level=${p.level} />
     </span>
   </div>`;
 }
 
 // ---- notes ---------------------------------------------------------------------
-const Editor = lazy(() => import('./vendor/editor.js').then((m) => ({ default: m.BlockEditor })));
+// Fetched while the page is idle, so a note is ready to type in as soon as it opens.
+let Editor = null;
+const editorReady = new Promise((resolve) => (window.requestIdleCallback || setTimeout)(resolve)).then(() => import('./vendor/editor.js')).then((m) => { Editor = m.BlockEditor; });
+
+// The editor takes a moment to build. Waiting a beat lets the page or panel start moving first.
+function useEditor() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const timer = setTimeout(() => editorReady.then(() => live && setReady(true)), 40);
+    return () => { live = false; clearTimeout(timer); };
+  }, []);
+  return ready;
+}
 
 async function uploadFile(file) {
   const res = await fetch('/api/files', { method: 'POST', headers: { 'Content-Type': file.type }, body: file });
@@ -110,6 +132,7 @@ export function Note({ id, template }) {
   const [version, setVersion] = useState(0);
   const initial = useMemo(() => current().state.notes[id]?.blocks, [id, version]);
   const theme = useThemeName();
+  const ready = useEditor();
   const api = useRef(null);
   const draft = useRef(null);
   const timer = useRef(null);
@@ -152,9 +175,8 @@ export function Note({ id, template }) {
   return html`<div className="note">
     ${template && empty && html`<button type="button" className="btn small" onClick=${() => api.current?.append(TEMPLATE)}>
       <${Sparkles} size=${14} /> Start from a template</button>`}
-    <${Suspense} fallback=${html`<p className="faint pad">Opening the editor</p>`}>
-      <${Editor} key=${`${id}/${version}`} initial=${initial} onChange=${change} theme=${theme} uploadFile=${uploadFile} apiRef=${api} />
-    <//>
+    ${ready ? html`<${Editor} key=${`${id}/${version}`} initial=${initial} onChange=${change} theme=${theme} uploadFile=${uploadFile} apiRef=${api} />`
+      : html`<div className="editor-wait" />`}
   </div>`;
 }
 
@@ -169,10 +191,8 @@ export function ProblemPage({ id }) {
   return html`<article className="problem">
     <h1>${p.title}</h1>
     <dl className="props">
-      ${prop('Status', html`<div className="segmented" role="radiogroup" aria-label="Status">
-        ${[['todo', 'To do'], ['doing', 'In progress'], ['done', 'Done']].map(([key, name]) => html`<button key=${key} type="button" role="radio"
-          aria-checked=${mine.status === key} className=${`${key} ${mine.status === key ? 'on' : ''}`} onClick=${() => mine.status !== key && setStatus(id, key)}>${name}</button>`)}
-      </div>`)}
+      ${prop('Status', html`<${Segmented} label="Status" value=${mine.status} onChange=${(status) => setStatus(id, status)}
+        options=${[['todo', 'To do'], ['doing', 'In progress'], ['done', 'Done']]} />`)}
       ${prop('Section', place ? html`${place.section.label}<span className="faint"> / ${place.group.label}</span>` : 'No longer in the sheet')}
       ${prop('Level', [LEVELS[p.level], p.minutes && `${p.minutes} min`, p.plus && 'takeUforward Plus'].filter(Boolean).join(', '))}
       ${prop('Topics', [...p.topics, ...p.patterns].join(', '))}
@@ -185,23 +205,57 @@ export function ProblemPage({ id }) {
   </article>`;
 }
 
-export function Peek({ id }) {
+// The problems either side of this one in the list on screen, or in the sheet if it is not listed.
+function neighbours(id, sheet) {
+  let ids = [...new Set([...document.querySelectorAll('main [data-problem]')].map((el) => el.dataset.problem))];
+  if (!ids.includes(id)) ids = layout(sheet).order;
+  const at = ids.indexOf(id);
+  return at < 0 ? [] : [ids[at - 1], ids[at + 1]];
+}
+export function step(id, by) {
+  const next = neighbours(id, current().sheet)[by < 0 ? 0 : 1];
+  if (next) openProblem(next);
+}
+
+export function Peek({ id, leaving }) {
   const box = useRef(null);
+  const [[before, after], setNear] = useState([]);
   useEffect(() => {
+    setNear(neighbours(id, current().sheet));
+    box.current.scrollTo(0, 0);
+    const rows = document.querySelectorAll(`main [data-problem="${CSS.escape(id)}"]`);
+    rows.forEach((el) => el.setAttribute('data-current', ''));
+    rows[0]?.scrollIntoView({ block: 'nearest' });
+    return () => rows.forEach((el) => el.removeAttribute('data-current'));
+  }, [id]);
+  useEffect(() => {
+    if (leaving) return undefined;
     const from = document.activeElement;
     box.current.focus({ preventScroll: true });
     const key = (e) => {
       // The editor uses Escape to close its own menus first.
       if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open], .bn-suggestion-menu')) closeProblem();
     };
+    // The page behind stays usable: a click on another problem shows that one, a click on nothing closes.
+    const click = (e) => {
+      if (e.target.closest('main') && !e.target.closest('button, a, input, select, textarea, label, summary, [contenteditable], [data-problem]')) closeProblem();
+    };
     addEventListener('keydown', key);
-    return () => { removeEventListener('keydown', key); from?.isConnected && from.focus?.({ preventScroll: true }); };
-  }, []);
-  return html`<div className="peek-back" onClick=${closeProblem} />
-    <aside className="peek" ref=${box} tabIndex=${-1} aria-label="Problem">
+    document.addEventListener('click', click);
+    return () => {
+      removeEventListener('keydown', key);
+      document.removeEventListener('click', click);
+      if (from?.isConnected) from.focus?.({ preventScroll: true });
+    };
+  }, [leaving]);
+  const arrow = (to, name, Icon, key) => html`<button type="button" className="icon-btn" disabled=${!to} title=${`${name} (${key})`} aria-label=${name} onClick=${() => openProblem(to)}><${Icon} size=${17} /></button>`;
+  return html`<div className=${`peek-back ${leaving ? 'leaving' : ''}`} onClick=${closeProblem} />
+    <aside className=${`peek ${leaving ? 'leaving' : ''}`} ref=${box} tabIndex=${-1} aria-label="Problem" inert=${leaving}>
       <div className="peek-bar">
-        <button type="button" className="icon-btn" title="Close" aria-label="Close" onClick=${closeProblem}><${X} size=${17} /></button>
+        <button type="button" className="icon-btn" title="Close (Esc)" aria-label="Close" onClick=${closeProblem}><${X} size=${17} /></button>
         <a className="icon-btn" href=${`#/problem/${id}`} target="_blank" title="Open in a new tab" aria-label="Open in a new tab" onClick=${() => setTimeout(closeProblem)}><${Maximize2} size=${15} /></a>
+        <span className="grow" />
+        ${arrow(before, 'Previous problem', ChevronLeft, 'K')}${arrow(after, 'Next problem', ChevronRight, 'J')}
       </div>
       <${ProblemPage} key=${id} id=${id} />
     </aside>`;

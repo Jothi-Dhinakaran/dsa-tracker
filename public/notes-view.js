@@ -1,4 +1,4 @@
-import { html, useState, useEffect, Plus, Trash2, Search, ChevronLeft } from './vendor/ui.js';
+import { html, useState, useEffect, Plus, Trash2, Search, ChevronLeft, NotebookPen } from './vendor/ui.js';
 import { useData, dispatch, newId, go, toast, problemOf } from './store.js';
 import { dayOf } from './rules.js';
 import { Note, ProblemPage, niceDay, relativeDay } from './parts.js';
@@ -45,7 +45,9 @@ export function Notes({ arg }) {
       ${note
         ? html`<button type="button" className="text-btn back" onClick=${() => go('notes')}><${ChevronLeft} size=${15} /> All notes</button>
           <${OpenNote} key=${note.id} note=${note} />`
-        : html`<p className="empty center">${list.length ? 'Pick a note to open it.' : 'Nothing here yet. Open any problem and start typing, or make a new page.'}</p>`}
+        : html`<div className="blank-page"><${NotebookPen} size=${30} strokeWidth=${1.6} /><h2>${list.length ? 'Pick a note to open it' : 'Nothing here yet'}</h2>
+            <p>${list.length ? 'Or start a fresh page for anything you want to keep.' : 'Open any problem and start typing, or make a new page.'}</p>
+            <a className="btn primary" href=${NEW_NOTE} target="_blank"><${Plus} size=${15} /> New page</a></div>`}
     </div>
   </div>`;
 }

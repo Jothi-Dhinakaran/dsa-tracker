@@ -137,13 +137,39 @@ const parse = () => {
   return { view, arg: arg ? decodeURIComponent(arg) : null, open: new URLSearchParams(query).get('open') };
 };
 let route = parse();
+let shownHash = location.hash;
 const routeListeners = new Set();
-addEventListener('hashchange', () => { route = parse(); routeListeners.forEach((f) => f()); });
+const setRoute = (next) => { route = next; routeListeners.forEach((f) => f()); };
+const readRoute = () => {
+  if (location.hash === shownHash) return;
+  shownHash = location.hash;
+  setRoute(parse());
+};
+addEventListener('hashchange', readRoute);
+addEventListener('popstate', readRoute);
 export const useRoute = () => useSyncExternalStore((f) => (routeListeners.add(f), () => routeListeners.delete(f)), () => route);
-export const go = (path) => { location.hash = `/${path}`; };
+function visit(path, state = null, replace = false) {
+  if (location.hash === `#/${path}`) return;
+  history[replace ? 'replaceState' : 'pushState'](state, '', `#/${path}`);
+  readRoute();
+}
+export const go = (path) => visit(path);
 const here = () => route.view + (route.arg ? `/${encodeURIComponent(route.arg)}` : '');
-export const openProblem = (id) => go(`${here()}?open=${id}`);
-export const closeProblem = () => go(here());
+// The side panel is one step in the history however many problems you look through in it, so
+// Back closes it and never opens it again.
+export function openProblem(id) {
+  const recent = [id, ...recentProblems().filter((x) => x !== id)].slice(0, 5);
+  localStorage.setItem('recent-problems', JSON.stringify(recent));
+  visit(`${here()}?open=${id}`, route.open ? history.state : { panel: true }, !!route.open);
+}
+export function closeProblem() {
+  if (!route.open) return;
+  if (!history.state?.panel) { visit(here(), null, true); return; }
+  setRoute({ ...route, open: null }); // at once, the address follows
+  history.back();
+}
+export const openId = () => route.open;
+export function recentProblems() { try { return JSON.parse(localStorage.getItem('recent-problems')) || []; } catch { return []; } }
 
 // ---- questions about the data --------------------------------------------------
 export const problemOf = (d, id) => d.sheet.problems[id] || d.sheet.retired?.[id];
@@ -214,6 +240,19 @@ export function setStatus(id, status, day) {
   const today = dayOf();
   const at = day && day < today ? new Date(`${day}T20:00`).toISOString() : new Date().toISOString();
   dispatch({ type: 'progress.set', id, status, at, reviewable: problemOf(data, id)?.kind === 'problem' });
+}
+// With Undo, because one key is enough to grade.
+export function gradeReview(id, remembered) {
+  const value = data.state.progress[id];
+  dispatch({ type: 'review.grade', id, remembered, day: dayOf() });
+  const due = data.state.progress[id].review?.due;
+  const days = due && Math.round((new Date(`${due}T12:00`) - new Date(`${dayOf()}T12:00`)) / 864e5);
+  toast(!due ? 'Remembered. That was its last revision' : `${remembered ? 'Remembered' : 'Forgot'}. Back ${days === 1 ? 'tomorrow' : `in ${days} days`}`,
+    () => dispatch({ type: 'progress.restore', id, value }));
+}
+export function setTheme(theme) {
+  const change = () => { dispatch({ type: 'settings.set', patch: { theme } }); window.applyTheme(theme); };
+  if (document.startViewTransition && !document.hidden) document.startViewTransition(change); else change();
 }
 export function planProblem(id, date) {
   dispatch({ type: 'task.add', task: { id: newId(), date, problemId: id } });
